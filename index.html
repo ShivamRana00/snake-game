@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake Game</title>
+
+  <!-- SEO / Sharing basics -->
+  <meta name="description" content="Responsive Snake Game built with HTML, CSS, and JavaScript. Play with keyboard on desktop and touch controls on mobile." />
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- JS -->
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <!-- App wrapper -->
+  <div class="app">
+    <!-- Header / Navbar -->
+    <header class="app-header">
+      <div class="logo">Snake Game</div>
+
+      <div class="header-stats">
+        <div class="stat-item">
+          <span class="label">Score</span>
+          <span id="score-value">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="label">High Score</span>
+          <span id="highscore-value">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="label">Level</span>
+          <span id="level-value">Easy</span>
+        </div>
+      </div>
+
+      <button class="icon-button" id="settings-button" aria-label="Open settings">
+        ⚙
+      </button>
+    </header>
+
+    <!-- Main content: game + side panel -->
+    <main class="app-main">
+      <!-- Game container -->
+      <section class="game-wrapper">
+        <!-- Start overlay (shown initially) -->
+        <div class="overlay overlay-start" id="start-overlay">
+          <div class="overlay-content">
+            <h1>Snake Game</h1>
+            <p>Use arrow keys on desktop or touch buttons on mobile to move the snake.</p>
+            <button id="start-button" class="primary-button">Start Game</button>
+          </div>
+        </div>
+
+        <!-- Game over overlay -->
+        <div class="overlay overlay-gameover" id="gameover-overlay">
+          <div class="overlay-content">
+            <h2>Game Over</h2>
+            <p>Your Score: <span id="final-score">0</span></p>
+            <button id="restart-button" class="primary-button">Play Again</button>
+          </div>
+        </div>
+
+        <!-- Canvas board -->
+        <div class="canvas-container">
+          <canvas id="game-canvas" aria-label="Snake game board" role="img"></canvas>
+        </div>
+
+        <!-- Touch controls (visible on mobile via CSS) -->
+        <div class="touch-controls" aria-label="Touch controls for snake movement">
+          <div class="row row-up">
+            <button class="control-button" id="btn-up" aria-label="Move up">▲</button>
+          </div>
+          <div class="row row-middle">
+            <button class="control-button" id="btn-left" aria-label="Move left">◀</button>
+            <button class="control-button" id="btn-down" aria-label="Move down">▼</button>
+            <button class="control-button" id="btn-right" aria-label="Move right">▶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Side info panel (desktop; on mobile ye canvas ke niche chala jayega) -->
+      <aside class="sidebar">
+        <div class="card">
+          <h2>Game Controls</h2>
+          <ul>
+            <li>Desktop: Arrow keys to move</li>
+            <li>Mobile: Use the on-screen arrow buttons</li>
+            <li>Space: Pause / Resume</li>
+            <li>R: Restart</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2>Settings</h2>
+          <button id="pause-button" class="secondary-button">Pause</button>
+          <button id="resume-button" class="secondary-button">Resume</button>
+          <button id="open-settings-2" class="secondary-button">Change Level</button>
+        </div>
+
+        <div class="card">
+          <h2>Tips</h2>
+          <ul>
+            <li>Plan your turns early.</li>
+            <li>Use the edges to your advantage.</li>
+            <li>Watch your own tail!</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Settings modal -->
+    <div class="modal" id="settings-modal" aria-hidden="true" role="dialog" aria-modal="true">
+      <div class="modal-backdrop" id="settings-backdrop"></div>
+      <div class="modal-content">
+        <header class="modal-header">
+          <h2>Game Settings</h2>
+          <button class="icon-button" id="close-settings" aria-label="Close settings">✕</button>
+        </header>
+        <div class="modal-body">
+          <div class="field">
+            <label for="difficulty-select">Difficulty</label>
+            <select id="difficulty-select">
+              <option value="easy">Easy (slow)</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard (fast)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="wrap-toggle">
+              <input type="checkbox" id="wrap-toggle" />
+              Enable wall wrap (go through edges)
+            </label>
+          </div>
+        </div>
+        <footer class="modal-footer">
+          <button class="secondary-button" id="cancel-settings">Cancel</button>
+          <button class="primary-button" id="save-settings">Save</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
