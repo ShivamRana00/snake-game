@@ -1,20 +1,20 @@
 // =========================
-// Snake Game - JavaScript
+// Snake Game - JavaScript (fixed)
 // =========================
 
 (function () {
   // ---------- Constants ----------
   const GRID_SIZE = 20;      // 20x20 grid
-  const CELL_PADDING = 1;    // gap between cells for visual grid
+  const CELL_PADDING = 1;
 
   const DIFFICULTY = {
-    easy: 160,    // ms per step
+    easy: 160,
     medium: 100,
     hard: 60
   };
 
   const STATES = {
-    IDLE: 'IDLE',
+    IDLE: 'IDLE',       // snake visible, game not started yet
     RUNNING: 'RUNNING',
     PAUSED: 'PAUSED',
     GAMEOVER: 'GAMEOVER'
@@ -38,7 +38,6 @@
   let difficulty = 'easy';
   let stepDelay = DIFFICULTY.easy;
   let lastStepTime = 0;
-  let animationId = null;
 
   let snake = [];
   let direction = DIRECTIONS.RIGHT;
@@ -86,9 +85,17 @@
     // Load high score
     highScore = parseInt(localStorage.getItem('snakeHighScore') || '0', 10);
 
+    // Initialize snake + food once (so IDLE state me bhi visible ho)
     resizeCanvas();
+    initSnakeAndFood();
 
+    // Start overlay visible at load
+    startOverlay.classList.add('active');
+    gameoverOverlay.classList.remove('active');
+
+    updateUI();
     setupEventListeners();
+
     requestAnimationFrame(gameLoop);
   }
 
@@ -101,9 +108,13 @@
     // Keyboard
     document.addEventListener('keydown', onKeyDown);
 
-    // Start / Restart
-    startButton.addEventListener('click', startGame);
-    restartButton.addEventListener('click', startGame);
+    // Start / Restart buttons
+    startButton.addEventListener('click', () => {
+      startGame();
+    });
+    restartButton.addEventListener('click', () => {
+      startGame();
+    });
 
     // Pause / Resume
     pauseButton.addEventListener('click', pauseGame);
@@ -118,16 +129,24 @@
     saveSettings.addEventListener('click', saveSettingsAndClose);
 
     // Touch controls
-    btnUp.addEventListener('click', () => changeDirection('UP'));
-    btnLeft.addEventListener('click', () => changeDirection('LEFT'));
-    btnDown.addEventListener('click', () => changeDirection('DOWN'));
-    btnRight.addEventListener('click', () => changeDirection('RIGHT'));
+    const touchHandler = (dir) => (e) => {
+      e.preventDefault();
+      // Agar game idle ya gameover state me hai to pehle start karo
+      if (state === STATES.IDLE || state === STATES.GAMEOVER) {
+        startGame();
+      }
+      changeDirection(dir);
+    };
 
-    // Touch (prevent scrolling on buttons)
-    btnUp.addEventListener('touchstart', (e) => { e.preventDefault(); changeDirection('UP'); });
-    btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); changeDirection('LEFT'); });
-    btnDown.addEventListener('touchstart', (e) => { e.preventDefault(); changeDirection('DOWN'); });
-    btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); changeDirection('RIGHT'); });
+    btnUp.addEventListener('click', touchHandler('UP'));
+    btnLeft.addEventListener('click', touchHandler('LEFT'));
+    btnDown.addEventListener('click', touchHandler('DOWN'));
+    btnRight.addEventListener('click', touchHandler('RIGHT'));
+
+    btnUp.addEventListener('touchstart', touchHandler('UP'));
+    btnLeft.addEventListener('touchstart', touchHandler('LEFT'));
+    btnDown.addEventListener('touchstart', touchHandler('DOWN'));
+    btnRight.addEventListener('touchstart', touchHandler('RIGHT'));
   }
 
   // ---------- Resizing ----------
@@ -138,45 +157,43 @@
     const width = container.clientWidth;
     const height = container.clientHeight;
 
-    // Set actual canvas size
     canvas.width = width;
     canvas.height = height;
 
     cols = GRID_SIZE;
     rows = GRID_SIZE;
     cellSize = width / cols;
-
-    // If game in IDLE, just render empty board
-    if (state === STATES.IDLE) {
-      renderEmptyBoard();
-    }
   }
 
-  // ---------- Game flow ----------
-  function startGame() {
-    // Reset state
-    state = STATES.RUNNING;
-    score = 0;
-    direction = DIRECTIONS.RIGHT;
-    nextDirection = DIRECTIONS.RIGHT;
-
-    // Init snake in center
+  // Init snake + food (for IDLE or new game)
+  function initSnakeAndFood() {
     const startX = Math.floor(cols / 2);
     const startY = Math.floor(rows / 2);
+
     snake = [
       { x: startX, y: startY },
       { x: startX - 1, y: startY },
       { x: startX - 2, y: startY }
     ];
 
+    direction = DIRECTIONS.RIGHT;
+    nextDirection = DIRECTIONS.RIGHT;
+
     generateFood();
+    render(); // show initial board + snake
+  }
+
+  // ---------- Game flow ----------
+  function startGame() {
+    state = STATES.RUNNING;
+    score = 0;
+
+    initSnakeAndFood();
     updateUI();
 
-    // Hide overlays
     startOverlay.classList.remove('active');
     gameoverOverlay.classList.remove('active');
 
-    // Reset timing
     lastStepTime = performance.now();
   }
 
@@ -206,20 +223,17 @@
 
   // ---------- Game loop ----------
   function gameLoop(now) {
-    animationId = requestAnimationFrame(gameLoop);
+    requestAnimationFrame(gameLoop);
 
-    if (state !== STATES.RUNNING) {
-      render();
-      return;
+    if (state === STATES.RUNNING) {
+      const elapsed = now - lastStepTime;
+      if (elapsed >= stepDelay) {
+        step();
+        lastStepTime = now;
+      }
     }
 
-    const elapsed = now - lastStepTime;
-
-    if (elapsed >= stepDelay) {
-      step();
-      lastStepTime = now;
-    }
-
+    // IDLE / RUNNING / PAUSED / GAMEOVER sab me render call
     render();
   }
 
@@ -240,7 +254,6 @@
       if (newHead.y < 0) newHead.y = rows - 1;
       if (newHead.y >= rows) newHead.y = 0;
     } else {
-      // Check collision with walls
       if (
         newHead.x < 0 ||
         newHead.x >= cols ||
@@ -252,20 +265,16 @@
       }
     }
 
-    // Check collision with self
     if (isCollisionWithSelf(newHead)) {
       gameOver();
       return;
     }
 
-    // Move snake
     snake.unshift(newHead);
 
-    // Check food
     if (newHead.x === food.x && newHead.y === food.y) {
       score += 10;
       generateFood();
-      // Don't pop tail → snake grows
     } else {
       snake.pop();
     }
@@ -274,27 +283,18 @@
   }
 
   function isCollisionWithSelf(pos) {
-    for (let i = 0; i < snake.length; i++) {
-      if (snake[i].x === pos.x && snake[i].y === pos.y) {
-        return true;
-      }
-    }
-    return false;
+    return snake.some((seg) => seg.x === pos.x && seg.y === pos.y);
   }
 
   function generateFood() {
-    let attempts = 0;
     let x, y;
+    let attempts = 0;
 
-    while (attempts < 1000) {
+    do {
       x = Math.floor(Math.random() * cols);
       y = Math.floor(Math.random() * rows);
-
-      if (!isCollisionWithSelf({ x, y })) {
-        break;
-      }
       attempts++;
-    }
+    } while (isCollisionWithSelf({ x, y }) && attempts < 500);
 
     food = { x, y };
   }
@@ -303,7 +303,26 @@
   function onKeyDown(e) {
     const key = e.key.toLowerCase();
 
-    // Direction
+    // Arrow / space default scroll ko rokne ke liye (UX better) [web:39][web:45]
+    if (
+      key === 'arrowup' ||
+      key === 'arrowdown' ||
+      key === 'arrowleft' ||
+      key === 'arrowright' ||
+      key === ' '
+    ) {
+      e.preventDefault();
+    }
+
+    // Agar abhi IDLE ya GAMEOVER state me hai, koi bhi key → startGame
+    if (state === STATES.IDLE || state === STATES.GAMEOVER) {
+      // But agar key sirf modifier (shift, ctrl) etc ho to ignore
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && key.length === 1 || key.startsWith('arrow')) {
+        startGame();
+      }
+    }
+
+    // Direction keys
     if (key === 'arrowup' || key === 'w') {
       changeDirection('UP');
     } else if (key === 'arrowdown' || key === 's') {
@@ -313,11 +332,9 @@
     } else if (key === 'arrowright' || key === 'd') {
       changeDirection('RIGHT');
     } else if (key === ' ') {
-      // Space: pause/resume
       if (state === STATES.RUNNING) pauseGame();
       else if (state === STATES.PAUSED) resumeGame();
     } else if (key === 'r') {
-      // R: restart
       startGame();
     }
   }
@@ -328,7 +345,7 @@
     const dir = DIRECTIONS[dirKey];
     if (!dir) return;
 
-    // Prevent reversing
+    // Prevent 180° reverse
     if (direction.x === -dir.x && direction.y === -dir.y) return;
 
     nextDirection = dir;
@@ -336,22 +353,12 @@
 
   // ---------- Rendering ----------
   function render() {
-    if (state === STATES.IDLE) return;
+    if (!ctx) return;
 
-    // Full background
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawBackgroundGrid();
-
-    // Draw food
     drawFood();
-
-    // Draw snake (rounded squares)
     drawSnake();
-  }
-
-  function renderEmptyBoard() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawBackgroundGrid();
   }
 
   function drawBackgroundGrid() {
@@ -376,7 +383,7 @@
   }
 
   function drawSnake() {
-    const radius = Math.max(3, cellSize * 0.25); // corner radius
+    const radius = Math.max(3, cellSize * 0.25);
 
     for (let i = snake.length - 1; i >= 0; i--) {
       const seg = snake[i];
@@ -384,18 +391,15 @@
       const y = seg.y * cellSize;
       const w = cellSize - CELL_PADDING;
       const h = cellSize - CELL_PADDING;
-
-      // Head slightly different
       const isHead = i === 0;
+
       ctx.fillStyle = isHead ? '#4ade80' : '#22c55e';
 
-      // Draw rounded rectangle
       ctx.beginPath();
       roundRectPath(ctx, x + 0.5, y + 0.5, w, h, radius);
       ctx.closePath();
       ctx.fill();
 
-      // Optional: subtle inner shadow
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
       ctx.lineWidth = 1;
       ctx.stroke();
@@ -409,26 +413,18 @@
     const h = cellSize - CELL_PADDING;
     const radius = Math.max(3, cellSize * 0.25);
 
-    ctx.fillStyle = '#fb7185'; // pink/red
+    ctx.fillStyle = '#fb7185';
 
     ctx.beginPath();
     roundRectPath(ctx, x + 0.5, y + 0.5, w, h, radius);
     ctx.closePath();
     ctx.fill();
-
-    // Small glow
-    ctx.shadowColor = '#fb7185';
-    ctx.shadowBlur = 10;
-    ctx.fill();
-    ctx.shadowBlur = 0;
   }
 
-  // Helper to draw rounded rect path (works in modern browsers with roundRect, else fallback)
   function roundRectPath(ctx, x, y, w, h, r) {
     if (typeof ctx.roundRect === 'function') {
       ctx.roundRect(x, y, w, h, r);
     } else {
-      // Fallback: arcTo
       ctx.moveTo(x + r, y);
       ctx.arcTo(x + w, y, x + w, y + h, r);
       ctx.arcTo(x + w, y + h, x, y + h, r);
@@ -448,8 +444,12 @@
     levelValue.textContent = levelText;
   }
 
-  // ---------- Settings modal ----------
+  // ---------- Settings ----------
   function openSettings() {
+    // modal open hone se pehle current values UI me sync
+    difficultySelect.value = difficulty;
+    wrapToggle.checked = wrapWalls;
+
     settingsModal.classList.add('open');
     settingsModal.setAttribute('aria-hidden', 'false');
   }
@@ -460,12 +460,8 @@
   }
 
   function saveSettingsAndClose() {
-    difficultySelect = document.getElementById('difficulty-select');
-    wrapToggle = document.getElementById('wrap-toggle');
-
     difficulty = difficultySelect.value;
-    stepDelay = DIFFICULTY[difficulty];
-
+    stepDelay = DIFFICULTY[difficulty]; // yahi se speed change hoga
     wrapWalls = wrapToggle.checked;
 
     closeSettingsModal();
@@ -473,6 +469,5 @@
   }
 
   // ---------- Boot ----------
-  // Wait for DOM
   document.addEventListener('DOMContentLoaded', init);
 })();
